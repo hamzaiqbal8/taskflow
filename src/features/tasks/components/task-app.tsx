@@ -1,29 +1,55 @@
 "use client";
 
-import { ClipboardList, Plus } from "lucide-react";
+import { ClipboardList, Plus, SearchX } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { todayISO } from "@/lib/date";
 import { useTasks } from "../hooks/use-tasks";
 import { createTask } from "../lib/create-task";
-import type { TaskFormValues } from "../lib/schema";
+import type { Task, TaskFormValues } from "../lib/schema";
+import {
+  DEFAULT_FILTERS,
+  filterTasks,
+  getStats,
+  hasActiveFilters,
+  sortTasks,
+  type SortKey,
+  type TaskFilters,
+} from "../lib/selectors";
+import { StatsBar } from "./stats-bar";
+import { TaskFilterBar } from "./task-filters";
 import { TaskForm } from "./task-form";
 import { TaskList } from "./task-list";
 
+/** Dialog ki teen halat: band, naya task, ya kisi task ki editing */
+type DialogState = { mode: "closed" } | { mode: "create" } | { mode: "edit"; task: Task };
+
 export function TaskApp() {
   const { tasks, isHydrated, dispatch } = useTasks();
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialog, setDialog] = useState<DialogState>({ mode: "closed" });
+  const [filters, setFilters] = useState<TaskFilters>(DEFAULT_FILTERS);
+  const [sort, setSort] = useState<SortKey>("created");
 
   // Aaj ki tareekh sirf browser mein pooch'te hain (server par "" rehta hai)
   const today = isHydrated ? todayISO() : "";
 
-  function handleAdd(values: TaskFormValues) {
-    dispatch({ type: "add", task: createTask(values) });
-    setDialogOpen(false);
-  }
+  // Pehle filter, phir sort. (Chhoti list hai, isliye useMemo ki zaroorat nahi: pehle naapo, phir optimize karo)
+  const visibleTasks = sortTasks(filterTasks(tasks, filters), sort);
+  const stats = getStats(tasks, today);
+  const filtersActive = hasActiveFilters(filters);
 
-  const activeCount = tasks.filter((t) => !t.completed).length;
+  const closeDialog = () => setDialog({ mode: "closed" });
+  const resetFilters = () => setFilters(DEFAULT_FILTERS);
+
+  function handleSubmit(values: TaskFormValues) {
+    if (dialog.mode === "edit") {
+      dispatch({ type: "update", id: dialog.task.id, changes: values });
+    } else {
+      dispatch({ type: "add", task: createTask(values) });
+    }
+    closeDialog();
+  }
 
   return (
     <div>
@@ -31,15 +57,15 @@ export function TaskApp() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Your tasks</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {isHydrated ? `${activeCount} active · ${tasks.length - activeCount} done` : "Loading…"}
+            {isHydrated ? "Stay on top of what matters." : "Loading…"}
           </p>
         </div>
-        <Button onClick={() => setDialogOpen(true)}>
+        <Button onClick={() => setDialog({ mode: "create" })}>
           <Plus className="size-4" /> New task
         </Button>
       </div>
 
-      <div className="mt-8">
+      <div className="mt-8 space-y-6">
         {!isHydrated ? (
           <div className="space-y-3" aria-hidden="true">
             {[0, 1, 2].map((i) => (
@@ -53,23 +79,61 @@ export function TaskApp() {
             <p className="mt-1 text-sm text-muted-foreground">
               Add your first task to get started.
             </p>
-            <Button className="mt-6" onClick={() => setDialogOpen(true)}>
+            <Button className="mt-6" onClick={() => setDialog({ mode: "create" })}>
               <Plus className="size-4" /> New task
             </Button>
           </div>
         ) : (
-          <TaskList
-            tasks={tasks}
-            today={today}
-            onToggle={(id) => dispatch({ type: "toggle", id })}
-            onDelete={(id) => dispatch({ type: "delete", id })}
-          />
+          <>
+            <StatsBar stats={stats} />
+
+            <TaskFilterBar
+              filters={filters}
+              sort={sort}
+              showReset={filtersActive}
+              onFiltersChange={setFilters}
+              onSortChange={setSort}
+              onReset={resetFilters}
+            />
+
+            {visibleTasks.length === 0 ? (
+              <div className="flex flex-col items-center rounded-xl border border-dashed border-border px-6 py-12 text-center">
+                <SearchX className="size-8 text-muted-foreground" />
+                <h2 className="mt-3 font-medium">No matching tasks</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Try a different search or clear your filters.
+                </p>
+                <Button variant="outline" className="mt-5" onClick={resetFilters}>
+                  Clear filters
+                </Button>
+              </div>
+            ) : (
+              <TaskList
+                tasks={visibleTasks}
+                today={today}
+                onToggle={(id) => dispatch({ type: "toggle", id })}
+                onEdit={(task) => setDialog({ mode: "edit", task })}
+                onDelete={(id) => dispatch({ type: "delete", id })}
+              />
+            )}
+          </>
         )}
       </div>
 
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} title="New task">
-        {/* Dialog band hone par form hat jata hai, is liye har baar khali form milta hai */}
-        {dialogOpen && <TaskForm onSubmit={handleAdd} onCancel={() => setDialogOpen(false)} />}
+      <Dialog
+        open={dialog.mode !== "closed"}
+        onClose={closeDialog}
+        title={dialog.mode === "edit" ? "Edit task" : "New task"}
+      >
+        {/* Dialog band hone par form hat jata hai, is liye har baar taaza form milta hai */}
+        {dialog.mode !== "closed" && (
+          <TaskForm
+            key={dialog.mode === "edit" ? dialog.task.id : "new"}
+            task={dialog.mode === "edit" ? dialog.task : undefined}
+            onSubmit={handleSubmit}
+            onCancel={closeDialog}
+          />
+        )}
       </Dialog>
     </div>
   );

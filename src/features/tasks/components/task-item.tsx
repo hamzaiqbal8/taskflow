@@ -1,4 +1,4 @@
-import { CalendarDays, Trash2 } from "lucide-react";
+import { CalendarDays, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDue } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -10,10 +10,11 @@ interface TaskItemProps {
   /** "YYYY-MM-DD", ya "" agar abhi pata nahi (hydrate hone se pehle) */
   today: string;
   onToggle: (id: string) => void;
+  onEdit: (task: Task) => void;
   onDelete: (id: string) => void;
 }
 
-export function TaskItem({ task, today, onToggle, onDelete }: TaskItemProps) {
+export function TaskItem({ task, today, onToggle, onEdit, onDelete }: TaskItemProps) {
   const isOverdue =
     today !== "" && !task.completed && task.dueDate !== null && task.dueDate < today;
 
@@ -64,14 +65,24 @@ export function TaskItem({ task, today, onToggle, onDelete }: TaskItemProps) {
         </div>
       </div>
 
-      <Button
-        variant="danger"
-        size="icon"
-        aria-label={`Delete task: ${task.title}`}
-        onClick={() => onDelete(task.id)}
-      >
-        <Trash2 className="size-4" />
-      </Button>
+      <div className="flex shrink-0 gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Edit task: ${task.title}`}
+          onClick={() => onEdit(task)}
+        >
+          <Pencil className="size-4" />
+        </Button>
+        <Button
+          variant="danger"
+          size="icon"
+          aria-label={`Delete task: ${task.title}`}
+          onClick={() => onDelete(task.id)}
+        >
+          <Trash2 className="size-4" />
+        </Button>
+      </div>
     </li>
   );
 }
