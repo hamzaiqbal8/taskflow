@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { inputClass } from "@/components/ui/form-styles";
 import { CATEGORY_LABELS, PRIORITY_LABELS } from "../constants";
 import {
   CATEGORIES,
@@ -10,10 +11,13 @@ import {
   taskFormSchema,
   type Category,
   type Priority,
+  type Task,
   type TaskFormValues,
 } from "../lib/schema";
 
 interface TaskFormProps {
+  /** Agar diya ho to form "edit" mode mein khulta hai, warna naya task */
+  task?: Task;
   onSubmit: (values: TaskFormValues) => void;
   onCancel: () => void;
 }
@@ -36,11 +40,18 @@ const INITIAL: FormState = {
   dueDate: "",
 };
 
-const inputClass =
-  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30 aria-[invalid=true]:border-red-500";
-
-export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
-  const [values, setValues] = useState<FormState>(INITIAL);
+export function TaskForm({ task, onSubmit, onCancel }: TaskFormProps) {
+  const [values, setValues] = useState<FormState>(() =>
+    task
+      ? {
+          title: task.title,
+          description: task.description,
+          category: task.category,
+          priority: task.priority,
+          dueDate: task.dueDate ?? "",
+        }
+      : INITIAL,
+  );
   const [errors, setErrors] = useState<FieldErrors>({});
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
@@ -165,7 +176,7 @@ export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit">Add task</Button>
+        <Button type="submit">{task ? "Save changes" : "Add task"}</Button>
       </div>
     </form>
   );

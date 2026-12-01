@@ -79,3 +79,14 @@ export function getStats(tasks: Task[], today: string): TaskStats {
     percent: total === 0 ? 0 : Math.round((completed / total) * 100),
   };
 }
+
+
+/** Kya koi filter laga hua hai? ("Clear filters" button dikhane ke liye) */
+export function hasActiveFilters(filters: TaskFilters): boolean {
+  return (
+    filters.query.trim() !== "" ||
+    filters.category !== "all" ||
+    filters.priority !== "all" ||
+    filters.status !== "all"
+  );
+}
