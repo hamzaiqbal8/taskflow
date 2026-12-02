@@ -20,12 +20,15 @@ interface TaskFilterBarProps {
   onFiltersChange: (filters: TaskFilters) => void;
   onSortChange: (sort: SortKey) => void;
   onReset: () => void;
+    /** Parent is input ko focus kar sake (shortcut "/" ke liye) */
+  searchInputRef?: React.Ref<HTMLInputElement>;
 }
 
 export function TaskFilterBar({
   filters,
   sort,
   showReset,
+  searchInputRef,
   onFiltersChange,
   onSortChange,
   onReset,
@@ -36,6 +39,7 @@ export function TaskFilterBar({
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <input
           type="search"
+          ref={searchInputRef}
           aria-label="Search tasks"
           placeholder="Search tasks…"
           value={filters.query}

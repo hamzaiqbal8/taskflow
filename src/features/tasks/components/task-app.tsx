@@ -1,10 +1,13 @@
 "use client";
 
 import { ClipboardList, Plus, SearchX } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { Kbd } from "@/components/ui/kbd";
+import { Toast } from "@/components/ui/toast";
 import { todayISO } from "@/lib/date";
+import { useKeyboardShortcuts } from "../hooks/use-keyboard-shortcuts";
 import { useTasks } from "../hooks/use-tasks";
 import { createTask } from "../lib/create-task";
 import type { Task, TaskFormValues } from "../lib/schema";
@@ -25,11 +28,24 @@ import { TaskList } from "./task-list";
 /** Dialog ki teen halat: band, naya task, ya kisi task ki editing */
 type DialogState = { mode: "closed" } | { mode: "create" } | { mode: "edit"; task: Task };
 
+interface ToastState {
+  id: number;
+  message: string;
+  onUndo: () => void;
+}
+
 export function TaskApp() {
   const { tasks, isHydrated, dispatch } = useTasks();
   const [dialog, setDialog] = useState<DialogState>({ mode: "closed" });
   const [filters, setFilters] = useState<TaskFilters>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<SortKey>("created");
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useKeyboardShortcuts({
+    n: () => setDialog({ mode: "create" }),
+    "/": () => searchRef.current?.focus(),
+  });
 
   // Aaj ki tareekh sirf browser mein pooch'te hain (server par "" rehta hai)
   const today = isHydrated ? todayISO() : "";
@@ -42,6 +58,10 @@ export function TaskApp() {
   const closeDialog = () => setDialog({ mode: "closed" });
   const resetFilters = () => setFilters(DEFAULT_FILTERS);
 
+  function showToast(message: string, onUndo: () => void) {
+    setToast({ id: Date.now(), message, onUndo });
+  }
+
   function handleSubmit(values: TaskFormValues) {
     if (dialog.mode === "edit") {
       dispatch({ type: "update", id: dialog.task.id, changes: values });
@@ -49,6 +69,29 @@ export function TaskApp() {
       dispatch({ type: "add", task: createTask(values) });
     }
     closeDialog();
+  }
+
+  function handleDelete(id: string) {
+    const index = tasks.findIndex((t) => t.id === id);
+    const task = tasks[index];
+    if (!task) return;
+
+    dispatch({ type: "delete", id });
+    // Undo: task ko usi jagah wapas rakho jahan se gaya tha
+    showToast(`Task deleted: ${task.title}`, () => dispatch({ type: "restore", task, index }));
+  }
+
+  function handleClearCompleted() {
+    const removed = tasks
+      .map((task, index) => ({ task, index }))
+      .filter(({ task }) => task.completed);
+    if (removed.length === 0) return;
+
+    dispatch({ type: "clearCompleted" });
+    showToast(`Cleared ${removed.length} completed task${removed.length === 1 ? "" : "s"}`, () => {
+      // Chhote index pehle wapas rakho, taake sab apni purani jagah par aayein
+      removed.forEach(({ task, index }) => dispatch({ type: "restore", task, index }));
+    });
   }
 
   return (
@@ -85,16 +128,22 @@ export function TaskApp() {
           </div>
         ) : (
           <>
-            <StatsBar stats={stats} />
+            <StatsBar stats={stats} onClearCompleted={handleClearCompleted} />
 
             <TaskFilterBar
               filters={filters}
               sort={sort}
               showReset={filtersActive}
+              searchInputRef={searchRef}
               onFiltersChange={setFilters}
               onSortChange={setSort}
               onReset={resetFilters}
             />
+
+            {/* aria-live: screen reader filter badalne par nayi ginti bata deta hai */}
+            <p aria-live="polite" className="text-xs text-muted-foreground">
+              Showing {visibleTasks.length} of {tasks.length} tasks
+            </p>
 
             {visibleTasks.length === 0 ? (
               <div className="flex flex-col items-center rounded-xl border border-dashed border-border px-6 py-12 text-center">
@@ -113,12 +162,18 @@ export function TaskApp() {
                 today={today}
                 onToggle={(id) => dispatch({ type: "toggle", id })}
                 onEdit={(task) => setDialog({ mode: "edit", task })}
-                onDelete={(id) => dispatch({ type: "delete", id })}
+                onDelete={handleDelete}
               />
             )}
           </>
         )}
       </div>
+
+      {isHydrated && (
+        <p className="mt-10 hidden items-center justify-center gap-2 text-xs text-muted-foreground sm:flex">
+          Shortcuts: <Kbd>N</Kbd> new task <span aria-hidden="true">·</span> <Kbd>/</Kbd> search
+        </p>
+      )}
 
       <Dialog
         open={dialog.mode !== "closed"}
@@ -135,6 +190,25 @@ export function TaskApp() {
           />
         )}
       </Dialog>
+
+      {/* Ye dabba hamesha maujood rehta hai, taake screen reader naya message announce kar sake */}
+      <div
+        role="status"
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md"
+      >
+        {toast && (
+          <Toast
+            key={toast.id}
+            message={toast.message}
+            actionLabel="Undo"
+            onAction={() => {
+              toast.onUndo();
+              setToast(null);
+            }}
+            onDismiss={() => setToast(null)}
+          />
+        )}
+      </div>
     </div>
   );
 }

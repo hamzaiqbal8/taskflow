@@ -1,7 +1,13 @@
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { TaskStats } from "../lib/selectors";
 
-export function StatsBar({ stats }: { stats: TaskStats }) {
+interface StatsBarProps {
+  stats: TaskStats;
+  onClearCompleted: () => void;
+}
+
+export function StatsBar({ stats, onClearCompleted }: StatsBarProps) {
   return (
     <section aria-label="Progress" className="rounded-xl border border-border p-4">
       <div className="flex items-baseline justify-between text-sm">
@@ -25,17 +31,25 @@ export function StatsBar({ stats }: { stats: TaskStats }) {
         />
       </div>
 
-      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-        <li>
-          Active: <span className="font-medium text-foreground">{stats.active}</span>
-        </li>
-        <li>
-          Done: <span className="font-medium text-foreground">{stats.completed}</span>
-        </li>
-        <li className={cn(stats.overdue > 0 && "text-red-600 dark:text-red-400")}>
-          Overdue: <span className="font-medium">{stats.overdue}</span>
-        </li>
-      </ul>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+          <li>
+            Active: <span className="font-medium text-foreground">{stats.active}</span>
+          </li>
+          <li>
+            Done: <span className="font-medium text-foreground">{stats.completed}</span>
+          </li>
+          <li className={cn(stats.overdue > 0 && "text-red-600 dark:text-red-400")}>
+            Overdue: <span className="font-medium">{stats.overdue}</span>
+          </li>
+        </ul>
+
+        {stats.completed > 0 && (
+          <Button variant="ghost" size="sm" onClick={onClearCompleted}>
+            Clear completed ({stats.completed})
+          </Button>
+        )}
+      </div>
     </section>
   );
 }
